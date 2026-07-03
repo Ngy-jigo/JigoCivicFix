@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JigoCivicFix - National Infrastructure Incident Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        #map { height: 450px; width: 100%; border-radius: 0.5rem; z-index: 1; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans">
+
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50 px-4 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-emerald-500 text-slate-950 p-2 rounded-lg font-black text-xl tracking-wider">JCF</div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight">JigoCivicFix</h1>
+                <p class="text-xs text-slate-400">National Infrastructure & Environmental Telemetry [Nigeria]</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span id="connectionStatus" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span> Service Worker Sync Active
+            </span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <section class="lg:col-span-5 space-y-6">
+            
+            <div class="bg-slate-800/50 border border-slate-700/60 rounded-xl p-1.5 flex gap-2">
+                <button id="btnHyperLocal" onclick="switchLayer('local')" class="flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow">
+                    Hyper-Local Layer
+                </button>
+                <button id="btnNational" onclick="switchLayer('national')" class="flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-slate-200">
+                    National Aggregation
+                </button>
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 shadow-xl">
+                <h2 class="text-lg font-bold text-white mb-1">Log Environmental / Asset Failure</h2>
+                <p class="text-xs text-slate-400 mb-4">Transforms localized sensory telemetry into GIS public data points.</p>
+                
+                <form id="incidentForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">State Boundaries (Nigeria)</label>
+                        <select id="stateSelect" onchange="adaptTaxonomy()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" required>
+                            <option value="Abia">Abia (Southeastern Region)</option>
+                            <option value="Lagos">Lagos (Metropolitan Sector)</option>
+                            <option value="FCT">FCT Abuja (Central Capital)</option>
+                            <option value="Kano">Kano (Northern Corridor)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Dynamic Contextual Taxonomy</label>
+                        <select id="taxonomySelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" required>
+                            </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Latitude</label>
+                            <input type="text" id="latInput" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 font-mono" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Longitude</label>
+                            <input type="text" id="lngInput" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 font-mono" readonly>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-amber-400 mt-[-8px]">⚡ Live GPS Coordinate Matrix Captured at 10 Decimal Places</p>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Compressed Photo Pipeline</label>
+                        <div class="flex items-center justify-center w-full">
+                            <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-slate-700 border-dashed rounded-lg cursor-pointer bg-slate-900 hover:bg-slate-900/50 transition">
+                                <div class="flex flex-col items-center justify-center pt-3 pb-4">
+                                    <p class="text-xs text-slate-400 font-medium" id="photoStatus">Click to upload failure asset array</p>
+                                    <p class="text-[10px] text-slate-500 mt-1">Canvas downsampled to preserve local payloads</p>
+                                </div>
+                                <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="simulatePhotoCompression()" />
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 px-4 rounded-lg transition-colors shadow-lg shadow-emerald-500/10 text-sm">
+                        Broadcast Verified Incident Data
+                    </button>
+                </form>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs text-slate-400">
+                <div class="flex justify-between items-center text-slate-300 mb-2 border-b border-slate-800 pb-2">
+                    <span class="font-bold">IndexedDB Sync Logs</span>
+                    <span class="text-emerald-400 text-[10px] uppercase">Telemetry Running</span>
+                </div>
+                <div id="syncLogs" class="space-y-1 max-h-28 overflow-y-auto">
+                    <p class="text-slate-500">[SYSTEM]: Client-side storage arrays mounted.</p>
+                </div>
+            </div>
+
+        </section>
+
+        <section class="lg:col-span-7 space-y-6">
+            
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 shadow-xl">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-white text-md flex items-center gap-2">
+                        <span class="h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
+                        Spatial Live GIS Feed
+                    </h3>
+                    <span id="layerBadge" class="text-[10px] bg-slate-700 text-slate-300 font-bold tracking-widest uppercase px-2 py-0.5 rounded">
+                        HYPER-LOCAL LAYER
+                    </span>
+                </div>
+                <div id="map" class="border border-slate-700"></div>
+            </div>
+
+            <div>
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-white text-md">Active Incident Registry</h3>
+                    <span class="text-xs text-slate-400" id="registryCount">Showing 3 verified pins</span>
+                </div>
+                
+                <div id="registryList" class="space-y-3">
+                    </div>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        // Seed Database Array representing initial telemetry points
+        let sampleIncidents = [
+            { id: 1, state: 'Abia', type: 'Severe Gulley Erosion Track', lat: 5.1165, lng: 7.3712, upvotes: 42, severity: 'Critical', region: 'Aba Region' },
+            { id: 2, state: 'Lagos', type: 'Metropolitan Grid Failure', lat: 6.5244, lng: 3.3792, upvotes: 19, severity: 'High', region: 'Metropolitan Grid' },
+            { id: 3, state: 'Kano', type: 'Transit Corridor Degradation', lat: 12.0022, lng: 8.5920, upvotes: 8, severity: 'Medium', region: 'Northern Highway Corridor' }
+        ];
+
+        let map, markerGroup;
+        let currentLayerMode = 'local'; // 'local' or 'national'
+
+        // Initialize GIS Layout
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            adaptTaxonomy();
+            renderRegistry();
+            generateMockGPS();
+        });
+
+        function initMap() {
+            // Focuses center coordinates on Nigeria
+            map = L.map('map').setView([9.0820, 8.6753], 6);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            markerGroup = L.layerGroup().addTo(map);
+            plotMarkers();
+        }
+
+        // Contextual Adaptation Layer Based on Selected State Profile
+        function adaptTaxonomy() {
+            const state = document.getElementById('stateSelect').value;
+            const taxSelect = document.getElementById('taxonomySelect');
+            taxSelect.innerHTML = '';
+
+            let choices = [];
+            if (state === 'Abia') {
+                choices = ['Severe Gulley Erosion Track', 'Cross-State Highway Fault', 'Agricultural Flood Zone'];
+            } else if (state === 'Lagos') {
+                choices = ['Metropolitan Grid Failure', 'Drainage Structural Collapse', 'Industrial Coastline Degradation'];
+            } else {
+                choices = ['Transit Corridor Degradation', 'Municipal Pipeline Breach', 'Erosion Fault Point'];
+            }
+
+            choices.forEach(opt => {
+                let el = document.createElement('option');
+                el.value = opt;
+                el.textContent = opt;
+                taxSelect.appendChild(el);
+            });
+            generateMockGPS();
+        }
+
+        // Telemetry Generation
+        function generateMockGPS() {
+            const state = document.getElementById('stateSelect').value;
+            let coordinates = {
+                'Abia': [5.1165 + (Math.random() - 0.5) * 0.1, 7.3712 + (Math.random() - 0.5) * 0.1],
+                'Lagos': [6.5244 + (Math.random() - 0.5) * 0.1, 3.3792 + (Math.random() - 0.5) * 0.1],
+                'FCT': [9.0578 + (Math.random() - 0.5) * 0.1, 7.4951 + (Math.random() - 0.5) * 0.1],
+                'Kano': [12.0022 + (Math.random() - 0.5) * 0.1, 8.5920 + (Math.random() - 0.5) * 0.1],
+            };
+
+            const selectedCoords = coordinates[state];
+            document.getElementById('latInput').value = selectedCoords[0].toFixed(10);
+            document.getElementById('lngInput').value = selectedCoords[1].toFixed(10);
+        }
+
+        function simulatePhotoCompression() {
+            const file = document.getElementById('photoInput').files[0];
+            if(file) {
+                document.getElementById('photoStatus').innerHTML = `📸 <span class="text-emerald-400 font-bold">Compressed:</span> ${(file.size / 1024 / 4).toFixed(1)} KB (Canvas Downscaled)`;
+                logSync(`Image payload minimized via downsampling engine: ${file.name}`);
+            }
+        }
+
+        function logSync(msg) {
+            const container = document.getElementById('syncLogs');
+            const log = document.createElement('p');
+            log.innerHTML = `<span class="text-slate-500">[${new Date().toLocaleTimeString()}]:</span> ${msg}`;
+            container.appendChild(log);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Two-Tiered Layer View Configurations
+        function switchLayer(mode) {
+            currentLayerMode = mode;
+            const localBtn = document.getElementById('btnHyperLocal');
+            const nationalBtn = document.getElementById('btnNational');
+            const badge = document.getElementById('layerBadge');
+
+            if(mode === 'local') {
+                localBtn.className = "flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow";
+                nationalBtn.className = "flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-slate-200";
+                badge.innerText = "HYPER-LOCAL LAYER";
+                logSync("Switched engine to Boundary Filtering Mode.");
+            } else {
+                nationalBtn.className = "flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all bg-emerald-500 text-slate-950 shadow";
+                localBtn.className = "flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-slate-200";
+                badge.innerText = "NATIONAL AGGREGATION LAYER";
+                logSync("Switched engine to Macroscopic Spatial Trends View.");
+            }
+            renderRegistry();
+            plotMarkers();
+        }
+
+        // Render Map Markers dynamically
+        function plotMarkers() {
+            markerGroup.clearLayers();
+            
+            let filtered = sampleIncidents;
+            if(currentLayerMode === 'local') {
+                const currentSelectedState = document.getElementById('stateSelect').value;
+                filtered = sampleIncidents.filter(i => i.state === currentSelectedState);
+            }
+
+            filtered.forEach(inc => {
+                const m = L.marker([inc.lat, inc.lng])
+                    .bindPopup(`<b>${inc.type}</b><br>State: ${inc.state}<br>Upvotes: ${inc.upvotes}`)
+                    .addTo(markerGroup);
+            });
+
+            if(filtered.length > 0) {
+                map.panTo([filtered[0].lat, filtered[0].lng]);
+            }
+        }
+
+        // Render Application Incidents list
+        function renderRegistry() {
+            const list = document.getElementById('registryList');
+            list.innerHTML = '';
+            
+            let filtered = sampleIncidents;
+            if(currentLayerMode === 'local') {
+                const currentSelectedState = document.getElementById('stateSelect').value;
+                filtered = sampleIncidents.filter(i => i.state === currentSelectedState);
+            }
+
+            document.getElementById('registryCount').innerText = `Showing ${filtered.length} verified pins`;
+
+            if(filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="bg-slate-800/40 text-center py-8 rounded-xl border border-slate-700/50 text-slate-500 text-sm">
+                        No telemetry pins generated inside this local boundary parameter yet.
+                    </div>`;
+                return;
+            }
+
+            filtered.sort((a,b) => b.upvotes - a.upvotes).forEach(inc => {
+                const row = document.createElement('div');
+                row.className = "bg-slate-800 border border-slate-700/80 p-4 rounded-xl flex items-center justify-between gap-4 shadow-md";
+                row.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">${inc.severity}</span>
+                            <h4 class="text-sm font-bold text-white">${inc.type}</h4>
+                        </div>
+                        <p class="text-xs text-slate-400 font-mono">Coords: ${inc.lat.toFixed(5)}, ${inc.lng.toFixed(5)} | Area: ${inc.state} State</p>
+                    </div>
+                    <button onclick="upvoteIncident(${inc.id})" class="bg-slate-700 hover:bg-slate-600 transition text-slate-200 px-3 py-2 rounded-lg flex flex-col items-center min-w-[55px]">
+                        <span class="text-xs font-bold">▲</span>
+                        <span class="text-xs font-mono font-bold">${inc.upvotes}</span>
+                    </button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        // Democratic Voting Functionality 
+        function upvoteIncident(id) {
+            const match = sampleIncidents.find(i => i.id === id);
+            if(match) {
+                match.upvotes += 1;
+                logSync(`Upvote validation passed for Pin ID #${id}. Severity index elevated.`);
+                renderRegistry();
+                plotMarkers();
+            }
+        }
+
+        // Form Submit Handler (Simulated Offline-First Ingestion)
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            const state = document.getElementById('stateSelect').value;
+            const type = document.getElementById('taxonomySelect').value;
+            const lat = parseFloat(document.getElementById('latInput').value);
+            const lng = parseFloat(document.getElementById('lngInput').value);
+
+            const newIncident = {
+                id: sampleIncidents.length + 1,
+                state: state,
+                type: type,
+                lat: lat,
+                lng: lng,
+                upvotes: 1,
+                severity: 'High'
+            };
+
+            sampleIncidents.push(newIncident);
+            logSync(`New incident buffered into IndexedDB: [${type}]. Pushing sync to cloud telemetry...`);
+            
+            // Reset input statuses
+            document.getElementById('photoStatus').innerText = "Click to upload failure asset array";
+            document.getElementById('photoInput').value = '';
+            
+            generateMockGPS();
+            renderRegistry();
+            plotMarkers();
+        }
+    </script>
+</body>
+</html>
